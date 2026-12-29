@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="apple-mobile-web-app-title" content="Music Bingo">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Music Bingo</title>
+<style>
+:root{--bg:#f6f4fb;--card:#fff;--fg:#1c1830;--ac:#7b3ff2;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#131020;--card:#201b33;--fg:#f1eefc;color-scheme:dark}}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px system-ui,sans-serif}
+main{max-width:460px;margin:auto;padding:16px}
+nav{display:flex;gap:6px}nav button{flex:1}
+button,input,select,textarea{font:inherit;box-sizing:border-box;border-radius:12px;border:1px solid var(--ac);padding:12px;background:var(--card);color:var(--fg)}
+button.big{width:100%;background:var(--ac);color:#fff;margin-top:10px}
+input,select,textarea{width:100%;margin:4px 0 12px}
+section{display:none}section.on{display:block}
+video{width:100%;border-radius:16px;margin-top:10px}
+#status{text-align:center;font-size:20px;min-height:3em}
+#answer{background:var(--card);border-radius:16px;padding:16px;text-align:center}
+#ytbox{position:relative;height:200px;overflow:hidden;border-radius:16px}
+#cover{position:absolute;inset:0;background:var(--ac);color:#fff;display:flex;align-items:center;justify-content:center;font-size:48px}
+.sheet{display:grid;grid-template-columns:repeat(3,31vw);grid-auto-rows:31vw;justify-content:center;margin-top:12px}
+.back{direction:rtl}.back .qr>*{direction:ltr}
+.yr{font-size:28px;font-weight:bold}
+.qr{background:#fff;color:#000;border:1px dashed #999;box-sizing:border-box;padding:6px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:11px}
+.qr img,.qr canvas{max-width:100%;height:auto}
+[hidden]{display:none!important}
+@media print{nav,#make>:not(#cards),h2{display:none}.sheet{grid-template-columns:repeat(3,60mm);grid-auto-rows:60mm;break-after:page;margin:0}main{max-width:none;padding:0}body{background:#fff}}
+h2{text-align:center}
+#vinyl{width:min(70vw,280px);aspect-ratio:1;margin:20px auto;border-radius:50%;display:flex;align-items:center;justify-content:center;
+background:conic-gradient(#fff0,#fff3 40deg,#fff0 80deg,#fff0 180deg,#fff3 220deg,#fff0 260deg),repeating-radial-gradient(circle,#111 0 3px,#2a2a2a 4px,#111 5px);box-shadow:0 10px 30px #0006}
+#vinyl span{width:38%;aspect-ratio:1;border-radius:50%;background:linear-gradient(135deg,#7b3ff2,#ff4f9a);color:#fff;font:bold 12px system-ui;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+#play:has(#stopb:not([hidden])) #vinyl{animation:spin 1.8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#cam:not([hidden])~#vinyl{display:none}
+body{--bg:#3b1470;--card:#2a1052;--fg:#fff;--ac:#8b4dff;color-scheme:dark;background:linear-gradient(160deg,#5b23a8,#2a0d57 60%,#451273) fixed;min-height:100vh}
+#logo{font-size:36px;margin:12px 0;text-shadow:0 3px 0 #0007;font-family:"Comic Sans MS","Chalkboard SE",cursive}#logo i{font-style:normal}
+#deco{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+@media print{#deco{display:none}body{background:#fff;min-height:0}}
+</style>
+</head>
+<body>
+<svg id="deco" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+<main>
+<h2 id="logo">🎵 <i style="color:#ff6b9d">M</i><i style="color:#ffa94d">u</i><i style="color:#ffe066">s</i><i style="color:#8ce99a">i</i><i style="color:#66d9e8">c</i> <i style="color:#74c0fc">B</i><i style="color:#b197fc">i</i><i style="color:#ff8ad4">n</i><i style="color:#ffa94d">g</i><i style="color:#ffe066">o</i> 🎶</h2>
+<nav><button data-t="play">Játék</button><button data-t="set">Beállítás</button><button data-t="make">Kártyák</button></nav>
+
+<section id="play" class="on">
+  <button class="big" id="scan">📷 Kártya beolvasása</button>
+  <video id="cam" playsinline muted hidden></video>
+  <div id="vinyl" aria-hidden="true"><span>♫<br>MUSIC BINGO</span></div>
+  <p id="status">Olvass be egy kártyát!</p>
+  <div id="ytbox" hidden><div id="yt"></div><div id="cover">❓</div></div>
+  <button class="big" id="manual" hidden>▶ Lejátszás kézzel</button>
+  <button class="big" id="stopb" hidden>⏹ Leállítás</button>
+  <button class="big" id="reveal" hidden>👀 Megoldás</button>
+  <div id="answer" hidden></div>
+</section>
+
+<section id="set">
+  <p>Lejátszás hossza</p>
+  <select id="len"><option value="25">25 másodperc</option><option value="0">Teljes zene</option></select>
+  <p>Honnan induljon?</p>
+  <select id="from"><option value="0">Az elejéről</option><option value="45">45. másodperctől</option><option value="r">Véletlenszerű részlet</option></select>
+  <p>Spotify Client ID (csak Spotify-kártyákhoz)</p>
+  <input id="cid" autocomplete="off">
+  <button class="big" id="login">Spotify csatlakoztatása</button>
+  <p>Ezt a címet add meg a Spotify appban Redirect URI-ként:<br><b id="ruri" style="word-break:break-all"></b></p>
+</section>
+
+<section id="make">
+  <p>Illessz be egy <b>Spotify lejátszási lista linket</b>, vagy soronként egy dalt: <b>link | évszám</b></p>
+  <textarea id="list" rows="6" placeholder="https://open.spotify.com/track/... | 1985&#10;https://youtu.be/... | 1999"></textarea>
+  <button class="big" id="gen">QR kártyák készítése</button>
+  <button class="big" onclick="print()">🖨 Nyomtatás</button>
+  <div id="cards"></div>
+</section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+const $=id=>document.getElementById(id), say=t=>$('status').textContent=t;
+const REDIRECT=location.origin+location.pathname;
+$('ruri').textContent=REDIRECT;
+for(const k of ['len','from','cid','list']){
+  $(k).value=localStorage.getItem(k)??$(k).value;
+  $(k).onchange=()=>localStorage.setItem(k,$(k).value.trim());
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.t));
+});
+
+/* Spotify (PKCE) */
+const b64=a=>btoa(String.fromCharCode(...a)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
+$('login').onclick=async()=>{
+  const id=$('cid').value.trim(); if(!id) return alert('Add meg a Client ID-t!');
+  localStorage.setItem('cid',id);
+  const v=b64(crypto.getRandomValues(new Uint8Array(48)));
+  localStorage.setItem('ver',v);
+  const c=b64(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v))));
+  location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({client_id:id,response_type:'code',redirect_uri:REDIRECT,code_challenge_method:'S256',code_challenge:c,scope:'playlist-read-private playlist-read-collaborative streaming user-read-email user-read-private user-modify-playback-state'});
+};
+async function token(extra){
+  const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',body:new URLSearchParams({client_id:localStorage.getItem('cid'),...extra})});
+  const j=await r.json(); if(!r.ok) throw Error('Spotify bejelentkezés sikertelen');
+  localStorage.setItem('at',j.access_token);
+  localStorage.setItem('exp',Date.now()+j.expires_in*1000-60000);
+  if(j.refresh_token) localStorage.setItem('rt',j.refresh_token);
+}
+const code=new URLSearchParams(location.search).get('code');
+if(code){
+  token({grant_type:'authorization_code',code,redirect_uri:REDIRECT,code_verifier:localStorage.getItem('ver')})
+    .then(()=>{say('Spotify csatlakoztatva ✅');initSp()}).catch(e=>say(e.message));
+  history.replaceState(null,'',REDIRECT);
+}
+async function api(path,method='GET',body){
+  if(!localStorage.getItem('rt')) throw Error('Előbb csatlakoztasd a Spotifyt a Beállításban');
+  if(Date.now()>+localStorage.getItem('exp')) await token({grant_type:'refresh_token',refresh_token:localStorage.getItem('rt')});
+  const r=await fetch('https://api.spotify.com/v1/'+path,{method,headers:{Authorization:'Bearer '+localStorage.getItem('at')},body:body&&JSON.stringify(body)});
+  if(!r.ok) throw Error(r.status===404?'Nyisd meg a Spotify appot, indíts el valamit, majd állítsd le':'Spotify hiba: '+r.status);
+  const t=await r.text(); try{return JSON.parse(t)}catch{return null}
+}
+
+/* Lejátszó a játékon belül (Web Playback SDK) */
+let player, deviceId, sdk=false;
+window.onSpotifyWebPlaybackSDKReady=()=>{sdk=true;initSp()};
+function initSp(){
+  if(!sdk||player||!localStorage.getItem('rt')) return;
+  player=new Spotify.Player({name:'Music Bingo',volume:1,getOAuthToken:async cb=>{
+    if(Date.now()>+localStorage.getItem('exp')) await token({grant_type:'refresh_token',refresh_token:localStorage.getItem('rt')});
+    cb(localStorage.getItem('at'));
+  }});
+  player.addListener('ready',d=>{deviceId=d.device_id});
+  player.addListener('not_ready',()=>{deviceId=null});
+  player.addListener('account_error',()=>say('Spotify Premium szükséges'));
+  player.addListener('authentication_error',()=>say('Csatlakoztasd újra a Spotifyt'));
+  player.addListener('autoplay_failed',()=>{clearTimeout(timer);playing=false;$('stopb').hidden=true;say('Koppints a „Lejátszás kézzel” gombra')});
+  player.connect();
+}
+
+/* YouTube */
+let yt, ytReady=false;
+window.onYouTubeIframeAPIReady=()=>{
+  yt=new YT.Player('yt',{width:'100%',height:200,playerVars:{playsinline:1,controls:0},events:{onReady:()=>ytReady=true}});
+};
+
+/* Kártya */
+let card=null, playing=false, armed=false, timer;
+function parse(text){
+  const sp=text.match(/(?:spotify:track:|open\.spotify\.com\/(?:intl-\w+\/)?track\/)(\w+)/);
+  const y=text.match(/(?:youtu\.be\/|[?&]v=|shorts\/)([\w-]{11})/);
+  const year=(text.match(/#y=(\d{4})/)||[])[1];
+  return sp?{type:'sp',id:sp[1],year}:y?{type:'yt',id:y[1],year}:null;
+}
+let stream;
+function stopCam(){stream?.getTracks().forEach(t=>t.stop());stream=null;$('cam').hidden=true}
+$('scan').onclick=async()=>{
+  player?.activateElement();
+  await stop(); armed=false;
+  try{
+    if(window.DeviceOrientationEvent?.requestPermission) await DeviceOrientationEvent.requestPermission();
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+  }catch{return say('Engedélyezd a kamerát és a mozgásérzékelőt!')}
+  for(const i of ['ytbox','manual','reveal','answer']) $(i).hidden=true;
+  const v=$('cam'); v.srcObject=stream; v.hidden=false; await v.play();
+  const c=document.createElement('canvas'), g=c.getContext('2d',{willReadFrequently:true});
+  say('Tartsd a kamerát a QR kód fölé');
+  (function tick(){
+    if(!stream) return;
+    if(v.videoWidth){
+      c.width=v.videoWidth;c.height=v.videoHeight;g.drawImage(v,0,0);
+      const q=jsQR(g.getImageData(0,0,c.width,c.height).data,c.width,c.height);
+      const p=q&&parse(q.data);
+      if(p) return ready(p);
+    }
+    requestAnimationFrame(tick);
+  })();
+};
+function ready(p){
+  card=p; armed=true; stopCam();
+  if(p.type==='yt'){
+    if(!ytReady) say('A YouTube még töltődik…');
+    else{$('ytbox').hidden=false;yt.cueVideoById({videoId:p.id,startSeconds:+$('from').value||0})}
+  }
+  $('manual').hidden=$('reveal').hidden=false;
+  say('📱⬇️ Fordítsd lefelé a telefont!');
+  navigator.wakeLock?.request('screen').catch(()=>{});
+}
+async function startMs(){
+  const v=$('from').value;
+  if(v!=='r') return v*1000;
+  if(!+$('len').value) return 0;
+  const t=await api('tracks/'+card.id);
+  return Math.floor(Math.random()*Math.max(0,t.duration_ms-$('len').value*1000));
+}
+async function start(){
+  if(!card||playing) return;
+  playing=true; armed=false;
+  try{
+    if(card.type==='sp'){
+      if(!deviceId) throw Error('A Spotify lejátszó még nem áll készen, próbáld újra');
+      await api('me/player/play?device_id='+deviceId,'PUT',{uris:['spotify:track:'+card.id],position_ms:await startMs()});
+    }else{
+      if(!ytReady) throw Error('A YouTube még nem töltött be');
+      yt.playVideo();
+      if($('from').value==='r'&&+$('len').value){
+        for(let i=0;i<50&&!yt.getDuration();i++) await new Promise(f=>setTimeout(f,100));
+        yt.seekTo(Math.random()*Math.max(0,yt.getDuration()-$('len').value),true);
+      }
+    }
+    navigator.vibrate?.(100);
+    say('🎶 Szól a zene…'); $('stopb').hidden=false;
+    clearTimeout(timer);
+    if(+$('len').value) timer=setTimeout(stop,$('len').value*1000);
+  }catch(e){playing=false;say(e.message)}
+}
+async function stop(){
+  clearTimeout(timer); $('stopb').hidden=true;
+  if(!playing) return;
+  playing=false;
+  try{card.type==='sp'?await api('me/player/pause','PUT'):yt.pauseVideo()}catch(e){}
+  say('Vége. Tippelj, aztán nézd meg a megoldást!');
+}
+addEventListener('deviceorientation',e=>{
+  if(armed && Math.abs(e.beta)>150 && Math.abs(e.gamma)<35) start();
+});
+$('manual').onclick=()=>{player?.activateElement();start()};
+$('stopb').onclick=stop;
+$('reveal').onclick=async()=>{
+  let title='',who='',year=card.year;
+  try{
+    if(card.type==='sp'){
+      const t=await api('tracks/'+card.id);
+      title=t.name; who=t.artists.map(a=>a.name).join(', ');
+      year=year||t.album.release_date.slice(0,4);
+    }else{
+      const d=yt.getVideoData(); title=d.title; who=d.author;
+    }
+  }catch(e){return say(e.message)}
+  const a=$('answer'); a.hidden=false; a.textContent='';
+  for(const [tag,txt] of [['h1',year||'?'],['b',title],['p',who]]){
+    const el=document.createElement(tag); el.textContent=txt; a.append(el);
+  }
+};
+
+/* Kártyakészítő */
+async function collect(){
+  const out=[];
+  for(const line of $('list').value.split('\n')){
+    const pl=line.match(/playlist[\/:](\w+)/);
+    if(pl){
+      for(let off=0;;off+=50){
+        const j=await api(`playlists/${pl[1]}/items?limit=50&offset=${off}`);
+        for(const x of j.items){
+          const t=x.item||x.track;
+          if(t?.type==='track'&&!x.is_local) out.push({url:'https://open.spotify.com/track/'+t.id,year:t.album.release_date.slice(0,4),title:t.name,who:t.artists.map(a=>a.name).join(', ')});
+        }
+        if(!j.next) break;
+      }
+      continue;
+    }
+    const [url,year]=line.split('|').map(x=>x.trim());
+    if(url&&parse(url)) out.push({url:url.split('#')[0],year,title:'',who:''});
+  }
+  return out;
+}
+function el(tag,cls,txt,parent){
+  const e=document.createElement(tag);e.className=cls;e.textContent=txt;parent.append(e);return e;
+}
+$('gen').onclick=async()=>{
+  $('cards').textContent='';
+  let list;
+  try{list=await collect()}catch(e){return alert(e.message+' (Csak saját vagy közösen szerkesztett lista olvasható.)')}
+  if(!list.length) return alert('Nem találtam érvényes linket.');
+  for(let i=0;i<list.length;i+=12){
+    const part=list.slice(i,i+12);
+    const front=el('div','sheet','',$('cards')), back=el('div','sheet back','',$('cards'));
+    for(const c of part){
+      new QRCode(el('div','qr','',front),{text:c.url+(c.year?'#y='+c.year:''),width:150,height:150});
+      const d=el('div','qr','',back);
+      el('div','',c.who,d); el('div','yr',c.year||'____',d); el('div','',c.title,d);
+    }
+  }
+};
+</script>
+<script src="https://sdk.scdn.co/spotify-player.js"></script>
+<script>
+(()=>{
+  let n=7; const rnd=()=>(n=n*16807%2147483647)/2147483647;
+  let out='';
+  const leaf=(x,y,a,k)=>`<path transform="translate(${x} ${y}) rotate(${a}) scale(${k})" fill="${rnd()<.5?'#3f9b52':'#6cc46a'}" d="M0 0C-4-6-15-5-13-14C-18-19-10-22-7-21C-6-27-2-27 0-32C2-27 6-27 7-21C10-22 18-19 13-14C15-5 4-6 0 0Z"/>`;
+  for(const [sx,sy,dx,dy] of [[0,0,6,75],[400,0,-8,80],[0,800,10,-75],[400,800,-6,-80],[0,330,22,45],[400,420,-22,48],[60,0,42,14],[340,800,-45,-12]]){
+    let x=sx,y=sy,d=`M${x} ${y}`,leaves='';
+    for(let i=0;i<6;i++){
+      const w=(i%2?-1:1)*(20+rnd()*25), nx=x+dx*.8, ny=y+dy*.8;
+      const cx=(x+nx)/2+(dy>0?w:-w)*.8, cy=(y+ny)/2+(dx>0?-w:w)*.5;
+      d+=`Q${cx} ${cy} ${nx} ${ny}`;
+      leaves+=leaf((x+2*cx+nx)/4,(y+2*cy+ny)/4,rnd()*360,.5+rnd()*.6)+leaf(nx,ny,rnd()*360,.5+rnd()*.5);
+      x=nx;y=ny;
+    }
+    out+=`<path d="${d}" fill="none" stroke="#2f7a42" stroke-width="3" stroke-linecap="round"/>`+leaves;
+  }
+  for(let i=0;i<14;i++) out+=`<text x="${rnd()*380}" y="${rnd()*780}" font-size="${16+rnd()*18}" fill="#fff" opacity=".18">${i%2?'♪':'♫'}</text>`;
+  document.getElementById('deco').innerHTML=out;
+})();
+</script>
+</body>
+</html>
